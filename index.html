@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Kecamatan Andir</title>
+
+    <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            background: #263c5a;
+            color: white;
+            padding: 18px;
+            text-align: center;
+        }
+
+        #map {
+            height: 85vh;
+            width: 100%;
+        }
+
+        .legend {
+            background: white;
+            padding: 12px;
+            line-height: 25px;
+            border-radius: 6px;
+        }
+
+        .color {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>PETA KECAMATAN ANDIR</h2>
+    <p>Kota Bandung, Jawa Barat</p>
+</header>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+// Membuat peta
+var map = L.map('map').setView([-6.9147, 107.5750], 14);
+
+// Peta dasar
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+// Daftar kelurahan
+var kelurahan = [
+    "Campaka",
+    "Maleber",
+    "Garuda",
+    "Dungus Cariang",
+    "Ciroyom",
+    "Kebon Jeruk"
+];
+
+// Warna masing-masing kelurahan
+var warna = [
+    "#00bcd4",
+    "#4caf50",
+    "#f44336",
+    "#ffeb3b",
+    "#2196f3",
+    "#ff9800"
+];
+
+// Mengambil data GeoJSON dari GitHub
+var geojsonURL =
+"https://raw.githubusercontent.com/tryfatur/geojson-bandung/master/3273-kota-bandung-level-kelurahan.json";
+
+fetch(geojsonURL)
+.then(response => {
+    if (!response.ok) {
+        throw new Error("Data GeoJSON gagal dimuat");
+    }
+    return response.json();
+})
+.then(data => {
+
+    // Filter hanya enam kelurahan Kecamatan Andir
+    var andir = {
+        type: "FeatureCollection",
+        features: data.features.filter(feature => {
+            var nama = Object.values(feature.properties)
+                .join(" ")
+                .toLowerCase();
+
+            return kelurahan.some(k =>
+                nama.includes(k.toLowerCase())
+            );
+        })
+    };
+
+    var batas = L.geoJSON(andir, {
+
+        style: function(feature) {
+            var nama = Object.values(feature.properties)
+                .join(" ")
+                .toLowerCase();
+
+            var index = kelurahan.findIndex(k =>
+                nama.includes(k.toLowerCase())
+            );
+
+            return {
+                color: "#222222",
+                weight: 2,
+                fillColor: warna[index] || "#999999",
+                fillOpacity: 0.55
+            };
+        },
+
+        onEachFeature: function(feature, layer) {
+
+            var nama = kelurahan.find(k =>
+                Object.values(feature.properties)
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(k.toLowerCase())
+            );
+
+            layer.bindPopup(
+                "<b>Kelurahan " + (nama || "Andir") + "</b>"
+            );
+
+            layer.bindTooltip(
+                nama || "Kelurahan Andir",
+                {
+                    permanent: true,
+                    direction: "center"
+                }
+            );
+        }
+
+    }).addTo(map);
+
+    if (batas.getLayers().length > 0) {
+        map.fitBounds(batas.getBounds());
+    } else {
+        alert("Batas kelurahan tidak ditemukan. Periksa atribut GeoJSON.");
+    }
+
+})
+.catch(error => {
+    console.error(error);
+    alert("Gagal memuat data GeoJSON: " + error.message);
+});
+
+// Legenda
+var legend = L.control({position: 'bottomright'});
+
+legend.onAdd = function() {
+    var div = L.DomUtil.create('div', 'legend');
+
+    div.innerHTML = "<b>Keterangan Kelurahan</b><br>";
+
+    kelurahan.forEach((nama, i) => {
+        div.innerHTML +=
+        '<span class="color" style="background:' +
+        warna[i] + '"></span>' + nama + '<br>';
+    });
+
+    return div;
+};
+
+legend.addTo(map);
+
+</script>
+
+</body>
+</html>
